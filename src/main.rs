@@ -15,7 +15,6 @@ use signal_hook_tokio::Signals;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio::{runtime, time::sleep};
 
-const DEFAULT_MPD_HOST: &str = "localhost:6600";
 // ASCII code of "mpdris2-rs" added together
 const XXHASH3_64_SEED: u64 = 979;
 
@@ -50,20 +49,11 @@ async fn try_main() -> Result<()> {
     log::set_boxed_logger(Box::new(SimpleLogger(level))).map(|()| log::set_max_level(level))?;
 
     // Configure how to connect to MPD
-    let connection_config = match &args.host {
-        Some(s) => {
-            info!("Connecting to specified MPD server: {s}");
-            parse_host_string(s)
-        }
-        None => {
-            if let Ok(s) = std::env::var("MPD_HOST") {
-                info!("Connecting to MPD_HOST: {s}");
-                parse_host_string(&s)
-            } else {
-                info!("Connecting to default MPD server: {DEFAULT_MPD_HOST}");
-                MpdConnectionConfig::Tcp(DEFAULT_MPD_HOST.to_owned())
-            }
-        }
+    let connection_config = if let Some(s) = &args.host {
+        info!("Connecting to specified MPD server: {s}");
+        parse_host_string(s)
+    } else {
+        resolve_mpd_connection()
     };
 
     let mut first_retry = true;
@@ -154,6 +144,44 @@ fn parse_host_string(s: &str) -> MpdConnectionConfig {
     } else {
         MpdConnectionConfig::Tcp(s.to_owned())
     }
+}
+
+fn resolve_mpd_connection() -> MpdConnectionConfig {
+    let mpd_port =
+        std::env::var("MPD_PORT").ok().and_then(|p| p.parse::<u16>().ok()).unwrap_or(6600);
+
+    // 1. If MPD_HOST is set
+    if let Ok(mpd_host) = std::env::var("MPD_HOST") {
+        info!("Connecting to {}", mpd_host);
+        return if mpd_host.starts_with('@') {
+            MpdConnectionConfig::AbstractSocket(mpd_host)
+        } else if mpd_host.starts_with('/') {
+            MpdConnectionConfig::Socket(PathBuf::from(mpd_host))
+        } else {
+            MpdConnectionConfig::Tcp(format!("{}:{}", mpd_host, mpd_port))
+        };
+    }
+
+    // 2. If XDG_RUNTIME_DIR is set
+    if let Ok(xdg_runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
+        let msg = format!("Connecting to {}/mpd/socket", xdg_runtime_dir);
+        let socket_path = PathBuf::from(xdg_runtime_dir).join("mpd/socket");
+        if socket_path.exists() {
+            info!("{}: {}", msg, socket_path.display());
+            return MpdConnectionConfig::Socket(socket_path);
+        }
+    }
+
+    // 3. Try /run/mpd/socket
+    let socket_path = PathBuf::from("/run/mpd/socket");
+    if socket_path.exists() {
+        info!("Connecting to /run/mpd/socket");
+        return MpdConnectionConfig::Socket(socket_path);
+    }
+
+    // 4. Fallback to localhost:MPD_PORT
+    info!("Connecting to localhost:{}", mpd_port);
+    MpdConnectionConfig::Tcp(format!("localhost:{}", mpd_port))
 }
 
 #[cfg(test)]
