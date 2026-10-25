@@ -1,3 +1,7 @@
+## Unreleased
+
+- Remove desktop notification support
+
 ## 1.1.2 - 2026-06-30
 
 - chore: bump dependencies

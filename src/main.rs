@@ -75,19 +75,8 @@ async fn try_main() -> Result<()> {
     mpd_state_server.full_update_status().await?;
     let mpd_state_server = Arc::new(mpd_state_server);
 
-    // Always need MPRIS2
-    let (connection, _notifier_task) = plugins::mpris2::start(mpd_state_server.clone()).await?;
-
-    // Set up notification relay, if requested
-    let _notification_task = if !args.no_notification {
-        info!("Notification enabled, starting notification sender...");
-        let task =
-            plugins::fdo_notification::start(&connection, mpd_state_server.clone(), args).await?;
-        Some(task)
-    } else {
-        info!("Notification disabled.");
-        None
-    };
+    // Keep the D-Bus connection alive for the lifetime of the service
+    let (_connection, _notifier_task) = plugins::mpris2::start(mpd_state_server.clone()).await?;
 
     // Broadcast MPD server state change
     mpd_state_server.ready().await?;

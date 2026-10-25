@@ -717,7 +717,6 @@ dependencies = [
  "dirs",
  "futures",
  "futures-util",
- "humantime",
  "log",
  "signal-hook",
  "signal-hook-tokio",
