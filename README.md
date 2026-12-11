@@ -7,7 +7,7 @@ Distinctively, mpdris2-rs uses MPD protocol's native `readpicture/albumart` meth
 ## Installation
 If you are using Arch Linux, mpdris2-rs is available on [AUR](https://aur.archlinux.org/packages/mpdris2-rs).
 
-To build, clone this repository, and run `cargo build --release`. The MSRV (minimum supported Rust version) is **1.88.0**.
+To build, clone this repository, and run `cargo build --release`. The MSRV (minimum supported Rust version) is **1.89.0**.
 
 If using Linux with systemd, you can use systemd user service to run mpdris2-rs. Copy the result binary (`target/release/mpdris2-rs`) to `/usr/local/bin`, add [mpdris2-rs.service](misc/mpdris2-rs.service) to `~/.config/systemd/user` and run `systemctl --user enable mpdris2-rs.service`.
 
@@ -26,4 +26,5 @@ Currently the following command line arguments are supported:
 - [x] Root Interface
 - [x] Player control
 - [x] Track list (the current playing queue)
+  - Read-only, modifying tracklist not supported
 - [ ] Playlists

@@ -34,6 +34,7 @@ fn main() {
         err.chain().skip(1).for_each(|cause| {
             eprintln!("{} {}", "DUE TO".yellow(), cause);
         });
+        std::process::exit(1);
     }
 }
 

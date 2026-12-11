@@ -8,12 +8,7 @@ use crate::types::{MpdConnectionConfig, PlayerStateChange, SongMetadata};
 
 use anyhow::Result;
 use log::{debug, error, trace};
-use std::{
-    collections::{HashMap, VecDeque},
-    path::PathBuf,
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tokio::{
     spawn,
     sync::broadcast::{Receiver, Sender, channel},
@@ -46,7 +41,7 @@ impl MpdStateServer {
             None => PathBuf::from("/tmp"),
         }
         .join("mpd/album_art/");
-        let album_art_cache = VecDeque::new();
+        let album_art_cache = HashMap::new();
         let album_art_updating = Arc::new(RwLock::new(None));
         let state = MpdState::default();
         let mpdstate = Arc::new(RwLock::new(state));
@@ -109,9 +104,8 @@ impl MpdStateServer {
     }
 
     pub async fn get_track(&self, id: u64) -> Result<Option<SongMetadata>> {
-        let response = self.issue_command(&format!("playlistid {id}")).await?;
-        let mut hashmap: HashMap<String, Vec<String>> =
-            response.fields.into_iter().map(|d| (d.0, vec![d.1])).collect();
+        let response = self.command(&format!("playlistid {id}")).await?;
+        let mut hashmap: HashMap<String, Vec<String>> = response.field_map();
         let metadata = hashmap_to_song_metadata(&mut hashmap)?;
         Ok(metadata)
     }
@@ -119,7 +113,7 @@ impl MpdStateServer {
     pub async fn get_playlist(&self) -> Result<Vec<SongMetadata>> {
         let mut res = Vec::new();
 
-        let response = self.issue_command("playlistinfo").await?;
+        let response = self.command("playlistinfo").await?;
         let mut buf = HashMap::new();
         for (key, value) in response.fields {
             if key == "file" && !buf.is_empty() {
@@ -141,7 +135,7 @@ impl MpdStateServer {
         Ok(res)
     }
 
-    pub async fn issue_command(&self, cmd: &str) -> Result<types::MpdResponse> {
+    pub async fn command(&self, cmd: &str) -> Result<types::MpdResponse> {
         let mut client = self.query_client.lock().await;
         match client.command(cmd).await {
             Ok(resp) => Ok(resp),
@@ -236,7 +230,7 @@ async fn full_update_status(
             ));
             *state.album_art_updating.write().await = Some(handle);
         } else {
-            update_album_art(query_client.clone(), state.clone()).await?;
+            update_album_art(query_client.clone(), state.clone(), false).await?;
         }
     }
 
